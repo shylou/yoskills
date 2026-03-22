@@ -4,7 +4,7 @@ A collection of Claude Code skills for systematic software development workflows
 
 ## Overview
 
-YOSkills provides a comprehensive set of skills that integrate with Claude Code to enhance development workflows with structured processes, task tracking, and best practices.
+YOSkills provides a set of workflow-oriented skills for Claude Code that improve development consistency with structured processes and best-practice guidance.
 
 ## Included Skills
 
@@ -25,6 +25,25 @@ cd /root/opendev/yoskills
 ./scripts/install.sh
 ```
 
+### Task Tracker Helper
+
+```bash
+# Show task directory for the current project
+./scripts/task-tracker.sh path
+
+# Create a task document from a built-in template
+./scripts/task-tracker.sh init code-optimizer "Refactor request pipeline"
+
+# Reuse the latest task for the current project + branch, or create one if missing
+./scripts/task-tracker.sh resume code-optimizer "Refactor request pipeline"
+
+# Find the latest task for the current project + branch
+./scripts/task-tracker.sh latest code-optimizer
+
+# Mark the latest task as completed
+./scripts/task-tracker.sh complete code-optimizer "Optimization finished"
+```
+
 ### Manual Install
 
 ```bash
@@ -35,9 +54,11 @@ cp -r skills/* ~/.claude/skills/
 ls ~/.claude/skills/ | grep -E "bug-fix|code-optimizer|code-standards|feature-dev"
 ```
 
+The repository also includes [skills/SKILLS_INDEX.md](/root/opendev/yoskills/skills/SKILLS_INDEX.md), which documents the intended alias mapping for environments that support index-based skill lookup.
+
 ## Task Tracking
 
-YOSkills includes a built-in task tracking system for the following skills:
+YOSkills includes task tracking conventions for the following skills:
 
 - `bug-fix-workflow` (bfw)
 - `code-optimizer` (co)
@@ -47,10 +68,10 @@ YOSkills includes a built-in task tracking system for the following skills:
 
 When you invoke a supported skill:
 
-1. **Check for existing tasks**: The skill checks for unfinished task documents
-2. **Resume or create**: If a task exists, it resumes; otherwise, creates a new one
-3. **Update progress**: Task progress is updated after each conversation
-4. **Task completion**: Tasks are marked complete when:
+1. **Check for existing tasks**: If you adopt the convention, check for unfinished task documents
+2. **Resume or create**: If a task exists, resume it; otherwise, create a new one
+3. **Update progress**: Update the task document after major progress changes
+4. **Task completion**: Mark tasks complete when:
    - User requests completion
    - All todo items are completed
 
@@ -60,7 +81,21 @@ Task documents are named: `{skill_alias}_{project}_{branch}_{date}.md`
 
 Example: `co_myproject_main_20260320.md`
 
-Task documents are stored in: `~/.claude/projects/-root-opendev/memory/tasks/`
+Suggested storage location pattern: `~/.claude/projects/<encoded-git-root>/memory/tasks/`
+
+For this repository, the helper script resolves it to:
+
+`~/.claude/projects/-root-opendev-yoskills/memory/tasks/`
+
+Reusable task templates are available in:
+
+- `templates/task-tracking/bug-fix-workflow.md`
+- `templates/task-tracking/code-optimizer.md`
+- `templates/task-tracking/feature-dev-workflow.md`
+
+You can also use `./scripts/task-tracker.sh` to create and locate task files using the same conventions.
+
+Use `./scripts/task-tracker.sh path` to print the exact directory for your current project checkout.
 
 ### Task Document Structure
 
@@ -157,7 +192,7 @@ Task documents are stored in: `~/.claude/projects/-root-opendev/memory/tasks/`
 
 ## Skill Aliases
 
-For quicker access, you can use shortened aliases:
+If your Claude setup supports skill aliases or an index file, you can use shortened aliases such as:
 
 - `/skill bfw` → Bug Fix Workflow
 - `/skill co` → Code Optimizer
@@ -185,7 +220,10 @@ yoskills/
 │   ├── code-standards-checker/
 │   └── feature-dev-workflow/
 ├── scripts/                   # Utility scripts
-│   └── install.sh            # Installation script
+│   ├── install.sh            # Installation script
+│   └── task-tracker.sh       # Task tracking helper
+├── templates/                # Task document templates
+│   └── task-tracking/
 ├── TASK_TRACKING.md          # Task tracking guide
 ├── README.md                  # This file
 └── CHANGELOG.md              # Version history
@@ -212,6 +250,8 @@ To add new skills or improve existing ones:
 3. Add `SKILL_CN.md` for Chinese documentation (optional)
 4. Update the installation script if needed
 5. Update this README
+
+Note: if you add aliases or task-tracking automation, keep the documentation aligned with the actual implementation.
 
 ## Support
 

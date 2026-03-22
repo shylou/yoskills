@@ -15,7 +15,7 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 SKILLS_DIR="$PROJECT_DIR/skills"
-CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
+CLAUDE_SKILLS_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 
 # Skills metadata
 declare -A SKILL_DESCRIPTIONS=(
@@ -56,7 +56,7 @@ show_help() {
     echo "  install [skill]           Install skills to Claude skills directory"
     echo "                            If skill not specified, install all skills"
     echo "  restore <skill> <backup>  Restore specific skill from backup"
-    echo "                            If skill not specified, restore all skills"
+    echo "  restore <backup>          Restore all skills from backup"
     echo "                            Use 'list-backups' to see available backups"
     echo "  remove <skill>            Remove specific skill from Claude skills directory"
     echo "  list                      List all available skills with descriptions"
@@ -165,12 +165,30 @@ list_backups() {
 
 # Restore specific skill from backup
 restore_skill() {
-    local skill_name="$1"
-    local backup_name="$2"
+    local arg1="$1"
+    local arg2="$2"
+    local skill_name=""
+    local backup_name=""
+
+    if [ -n "$arg1" ] && [ -n "$arg2" ]; then
+        skill_name="$arg1"
+        backup_name="$arg2"
+    elif [ -n "$arg1" ]; then
+        backup_name="$arg1"
+        skill_name="all"
+    fi
 
     # Validate backup name
     if [ -z "$backup_name" ]; then
         echo -e "${RED}Error: Backup name required${NC}"
+        echo ""
+        echo "Available backups:"
+        list_backups
+        exit 1
+    fi
+
+    if [ ! -d "$CLAUDE_SKILLS_DIR/.backup_$backup_name" ]; then
+        echo -e "${RED}Error: Backup not found: $backup_name${NC}"
         echo ""
         echo "Available backups:"
         list_backups
@@ -213,7 +231,7 @@ restore_skill() {
     fi
 
     for skill in "${skills_to_restore[@]}"; do
-        if [ -d "$CLAEDE_SKILLS_DIR/$skill" ]; then
+        if [ -d "$CLAUDE_SKILLS_DIR/$skill" ]; then
             cp -r "$CLAUDE_SKILLS_DIR/$skill" "$CURRENT_BACKUP/"
             echo -e "  ${YELLOW}Backed up${NC} $skill"
         fi
@@ -359,12 +377,18 @@ install_skills() {
     # Create backup of existing skills
     echo -e "${BLUE}Creating backup of existing skills...${NC}"
     BACKUP_DIR="$CLAUDE_SKILLS_DIR/.backup_$(date +%Y%m%d_%H%M%S)"
-    mkdir -p "$BACKUP_DIR"
+    if ! mkdir -p "$BACKUP_DIR"; then
+        echo -e "${RED}✗ Failed to create backup directory: $BACKUP_DIR${NC}"
+        exit 1
+    fi
 
     for skill in "${skills_to_install[@]}"; do
         if [ -d "$CLAUDE_SKILLS_DIR/$skill" ]; then
             echo -e "  ${YELLOW}Backing up${NC} $skill"
-            cp -r "$CLAUDE_SKILLS_DIR/$skill" "$BACKUP_DIR/"
+            if ! cp -r "$CLAUDE_SKILLS_DIR/$skill" "$BACKUP_DIR/"; then
+                echo -e "${RED}✗ Failed to back up existing skill: $skill${NC}"
+                exit 1
+            fi
         fi
     done
     echo -e "${GREEN}✓ Backup created: $BACKUP_DIR${NC}"
@@ -395,12 +419,16 @@ install_skills() {
 
     echo ""
 
-    # Copy SKILLS_INDEX.md if it exists
-    if [ -f "$HOME/.claude/skills/SKILLS_INDEX.md" ] && [ -f "$SKILLS_DIR/SKILLS_INDEX.md" ]; then
+    # Copy SKILLS_INDEX.md if it exists in the source repository
+    if [ -f "$SKILLS_DIR/SKILLS_INDEX.md" ]; then
         echo -e "${BLUE}Updating SKILLS_INDEX.md...${NC}"
-        cp "$SKILLS_DIR/SKILLS_INDEX.md" "$CLAUDE_SKILLS_DIR/SKILLS_INDEX.md"
-        echo -e "  ${GREEN}✓${NC} SKILLS_INDEX.md"
-        echo ""
+        if cp "$SKILLS_DIR/SKILLS_INDEX.md" "$CLAUDE_SKILLS_DIR/SKILLS_INDEX.md"; then
+            echo -e "  ${GREEN}✓${NC} SKILLS_INDEX.md"
+            echo ""
+        else
+            echo -e "  ${RED}✗${NC} SKILLS_INDEX.md - copy failed"
+            FAILED_COUNT=$((FAILED_COUNT + 1))
+        fi
     fi
 
     # Write version file
@@ -444,7 +472,12 @@ install_skills() {
         echo -e "  $0 restore <skill> <backup_name>  # Restore specific skill"
         echo -e "  $0 restore <backup_name>          # Restore all skills"
         echo ""
-        echo -e "See ${YELLOW}TASK_TRACKING.md${NC} for task tracking documentation."
+        echo -e "${BLUE}Task tracker helper:${NC}"
+        echo -e "  ./scripts/task-tracker.sh path"
+        echo -e "  ./scripts/task-tracker.sh resume code-optimizer \"Refactor request pipeline\""
+        echo -e "  ./scripts/task-tracker.sh complete code-optimizer \"Optimization finished\""
+        echo ""
+        echo -e "See ${YELLOW}README.md${NC} and ${YELLOW}TASK_TRACKING.md${NC} for usage details."
         exit 0
     else
         echo -e "${RED}✗ Verification failed! Some skills may not be installed correctly.${NC}"

@@ -185,11 +185,11 @@ mypy .
 ```
 
 **Test Verification Workflow**:
-```markdown
+```
 ## Post-Code Change Verification Process
 
 ### 1. Automated Testing
-```bash
+# bash
 # Unit tests
 pytest tests/ -v
 
@@ -198,10 +198,9 @@ pytest tests/integration/ -v
 
 # Test coverage
 pytest --cov=. --cov-report=term-missing --cov-fail-under=80
-```
 
 ### 2. Code Quality Checks
-```bash
+# bash
 # Code formatting
 black .
 
@@ -210,7 +209,6 @@ flake8 . --max-line-length=100
 
 # Type checking
 mypy .
-```
 
 ### 3. Manual Function Verification
 - [ ] Core functionality works correctly
@@ -219,7 +217,7 @@ mypy .
 - [ ] Performance meets requirements
 
 ### 4. Pre-commit Confirmation
-```bash
+# bash
 # View changes
 git diff
 

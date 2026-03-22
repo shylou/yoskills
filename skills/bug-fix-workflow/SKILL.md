@@ -174,11 +174,11 @@ mypy .
 ```
 
 **Test Verification Process**:
-```markdown
+```
 ## Post-Fix Verification Process
 
 ### 1. Automated Testing
-```bash
+# bash
 # Run unit tests
 pytest tests/ -v
 
@@ -187,7 +187,6 @@ pytest tests/integration/ -v
 
 # Check test coverage
 pytest --cov=. --cov-report=term-missing
-```
 
 ### 2. Manual Verification
 - [ ] Original issue fixed
@@ -196,16 +195,15 @@ pytest --cov=. --cov-report=term-missing
 - [ ] No significant performance degradation
 
 ### 3. Code Review
-```bash
+# bash
 # View changes
 git diff
 
 # View staged changes
 git diff --staged
-```
 
 ### 4. Pre-commit Confirmation
-```bash
+# bash
 # Confirm modified files
 git status
 
@@ -436,7 +434,7 @@ Would you like me to help implement the fix?
 
 ## Progress Tracking
 
-When using this skill, automatically tracks:
+When using this skill, you can track:
 - Current phase
 - Completed check items
 - Pending tasks

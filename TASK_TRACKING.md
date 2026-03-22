@@ -1,6 +1,6 @@
-# Task Tracking System
+# Task Tracking Conventions
 
-YOSkills includes a built-in task tracking system for systematic development workflows.
+YOSkills defines recommended task tracking conventions for systematic development workflows.
 
 ## Supported Skills
 
@@ -22,19 +22,38 @@ When you invoke a supported skill:
 /skill code-optimizer
 ```
 
-The skill performs the following checks:
+Recommended workflow:
 
 1. **Get project context**:
    - Project name: inferred from working directory
    - Branch: `git branch --show-current || echo "main"`
 
 2. **Check for existing tasks**:
-   - Searches `~/.claude/projects/-root-opendev/memory/tasks/`
+   - Searches `~/.claude/projects/<encoded-git-root>/memory/tasks/`
    - Pattern: `{skill_alias}_{project}_*.md`
 
 3. **Resume or create**:
-   - **Existing task found**: Loads task document, resumes from last state
-   - **No task found**: Creates new task document
+   - **Existing task found**: Resume from the last recorded state
+   - **No task found**: Create a new task document
+
+You can use the helper script to apply the same conventions:
+
+```bash
+# Show the storage directory for the current project
+./scripts/task-tracker.sh path
+
+# Create a new task file from a built-in template
+./scripts/task-tracker.sh init code-optimizer "Refactor request pipeline"
+
+# Reuse the latest task for the current project and branch, or create one
+./scripts/task-tracker.sh resume code-optimizer "Refactor request pipeline"
+
+# Resolve the latest task for the current project and branch
+./scripts/task-tracker.sh latest code-optimizer
+
+# Mark the latest task as completed
+./scripts/task-tracker.sh complete code-optimizer "Optimization finished"
+```
 
 ### 2. Task Document Format
 
@@ -139,10 +158,18 @@ A task is marked complete when:
 1. **User requests completion**: User explicitly states the task is done
 2. **All todos completed**: All items in the execution plan are checked off
 
-### 6. Storage Location
+The helper script can also mark the latest task as completed by updating the status field and appending a changelog entry.
+
+### 6. Suggested Storage Location
 
 ```
-~/.claude/projects/-root-opendev/memory/tasks/
+~/.claude/projects/<encoded-git-root>/memory/tasks/
+```
+
+For this repository, the helper script resolves it to:
+
+```
+~/.claude/projects/-root-opendev-yoskills/memory/tasks/
 ```
 
 **Why external storage?**
@@ -150,14 +177,22 @@ A task is marked complete when:
 - Prevents git pollution
 - Clear separation: external=personal tracking, internal=technical docs
 
-## Usage Example
+## Templates
+
+Reusable task templates are provided in the repository:
+
+- `templates/task-tracking/bug-fix-workflow.md`
+- `templates/task-tracking/code-optimizer.md`
+- `templates/task-tracking/feature-dev-workflow.md`
+
+Copy and adapt them when you want lightweight persistence without adding project files to git.
 
 ### First Invocation
 
 ```
 User: /skill code-optimizer
 
-YOSkills:
+Suggested assistant behavior:
 🔍 Checking for existing tasks...
 📝 No existing task found for project 'myapp'
 📄 Creating new task: co_myapp_main_20260320.md
@@ -175,7 +210,7 @@ Starting optimization analysis...
 ```
 User: /skill code-optimizer
 
-YOSkills:
+Suggested assistant behavior:
 🔍 Checking for existing tasks...
 📓 Found existing task: co_myapp_main_20260320.md
 📂 Resuming from: Phase 2 - Code Cleanup (3/5 complete)

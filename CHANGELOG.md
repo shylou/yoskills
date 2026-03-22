@@ -17,14 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Task tracking system for coding skills
 - Installation script (`scripts/install.sh`)
 - Comprehensive README documentation
-- Task tracking guide (`docs/TASK_TRACKING.md`)
+- Task tracking guide (`TASK_TRACKING.md`)
 
-### Features
-- Task document auto-generation with naming convention
-- Task progress tracking across conversations
-- Support for git branch detection (with fallback to 'main')
-- Task completion detection (user request or todo completion)
-- Task storage in project memory directory
+### Notes
+- Initial release focused on workflow-oriented skill documentation and installation support
+- Task tracking was documented as a convention, but not fully implemented as executable tooling in this release
 
 ### Skills Documentation
 - Each skill includes comprehensive `SKILL.md` documentation
@@ -34,9 +31,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Task tracking helper script: `scripts/task-tracker.sh`
+- Reusable task templates under `templates/task-tracking/`
+- Skills index file: `skills/SKILLS_INDEX.md`
+
+### Changed
+- Clarified task tracking as repository conventions plus helper tooling instead of implicit built-in automation
+- Updated README and task tracking documentation to match actual repository behavior
+- Refined `code-review-workflow` so it recommends next steps instead of claiming mandatory automatic optimizer chaining
+- Fixed Markdown code block rendering issues in workflow skill documents
+
+### Fixed
+- Fixed `scripts/install.sh restore` so both `restore <skill> <backup>` and `restore <backup>` work as documented
+- Fixed restore pre-backup logic by correcting the misspelled `CLAUDE_SKILLS_DIR` variable
+- Fixed install script error handling for backup creation and `SKILLS_INDEX.md` copy failures
+- Added support for overriding the install target with `CLAUDE_SKILLS_DIR`
+- Fixed task tracking documentation paths so they match the encoded git-root directory used by the helper script
+
+### Verified
+- Validated `scripts/install.sh` and `scripts/task-tracker.sh` with shell syntax checks
+- Verified task tracking helper commands: `init`, `resume`, `latest`, `list`, `complete`, and `path`
+- Verified installation flow in a temporary target directory, including skill copy and `SKILLS_INDEX.md` installation
+
 ### Planned
 - Additional coding skills
-- Enhanced task tracking with priority levels
-- Task dependencies and blocking
-- Task templates for common workflows
-- Web-based task dashboard
+- Optional alias validation against the actual host Codex/Claude environment
+- Further task tracking enhancements such as richer status management or dependency tracking

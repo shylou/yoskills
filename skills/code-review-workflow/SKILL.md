@@ -1,17 +1,17 @@
 # Code Review Workflow
 
-Automated code review workflow that conducts comprehensive code quality checks, scoring, and optimization recommendations after code modifications.
+Code review workflow that conducts comprehensive code quality checks, scoring, and optimization recommendations after code modifications.
 
-## ⚠️ EXECUTION REQUIREMENTS
+## Execution Requirements
 
-When this skill is invoked, you MUST follow this complete workflow:
+When this skill is invoked, follow this workflow:
 
 1. **Perform code review** and generate score (0-100)
 2. **Make intelligent decision** based on score (see "Intelligent Decision" section below)
-3. **Execute the decision** - either call code-optimizer or ask user
-4. **NEVER end without taking action** - always proceed to next step
+3. **Recommend the next step** - either suggest code-optimizer or ask user
+4. **End with a clear next step** - do not stop at vague findings
 
-**Do NOT just report findings and stop.** The workflow must continue to optimization if needed.
+Do not end with findings alone; conclude with a concrete recommendation.
 
 ## Use Cases
 
@@ -95,18 +95,18 @@ Test Coverage Evaluation (10%)
 Score Aggregation (0-100)
 ```
 
-### 3. Intelligent Decision (CRITICAL - Must Execute)
+### 3. Intelligent Decision
 
-After generating the review report, **you must take action based on the score**:
+After generating the review report, recommend the next action based on the score:
 
 | Score Range | Action | Command to Execute |
 |-------------|--------|-------------------|
-| 0-49 | 🔴 **Auto-optimize** | Immediately call `/skill code-optimizer` |
-| 50-69 | 🟠 **Auto-optimize** | Immediately call `/skill code-optimizer` |
+| 0-49 | 🔴 **Strongly recommend optimization** | Recommend `/skill code-optimizer` |
+| 50-69 | 🟠 **Recommend optimization** | Recommend `/skill code-optimizer` |
 | 70-84 | 🟡 **Ask user** | "Score is XX/100. Run optimization? (y/n)" |
 | 85-100 | 🟢 **Continue testing** | "Code quality excellent. Ready for testing." |
 
-**Important**: This decision step is **mandatory**. Always conclude your review with the appropriate action.
+Always conclude your review with the appropriate next step.
 
 ### 4. Output Report (Must Include Next Steps)
 ```
@@ -143,11 +143,10 @@ After generating the review report, **you must take action based on the score**:
 
 [Based on score, include ONE of the following:]
 
-### For 0-69 points (🔴🟠 Auto-optimize):
+### For 0-69 points (🔴🟠 Recommend optimization):
 Score: XX/100 requires optimization.
 
-Starting automatic optimization...
-[Execute: /skill code-optimizer]
+Recommended next step: `/skill code-optimizer`
 
 ### For 70-84 points (🟡 Ask user):
 Score: XX/100 - Good quality with optional improvements available.
@@ -391,15 +390,15 @@ Please review the code quality of my project
 
 Score: 65/100 requires optimization.
 
-Starting automatic optimization...
+Optimization is recommended.
 ```
 
-**Step 3: Automatically call code-optimizer**
+**Step 3: Recommend code-optimizer**
 ```
 /skill code-optimizer
 ```
 
-**Step 4: Code-optimizer creates task file and executes optimization**
+**Step 4: If used, code-optimizer can continue the optimization workflow**
 ```
 🔍 Checking for existing tasks...
 📝 No existing task found for project 'myproject'
@@ -507,13 +506,13 @@ This workflow can be combined with:
 
 ## Related Skills Integration
 
-### Automatic Skill Chaining
+### Related Skill Recommendation
 
-This skill automatically chains to other skills based on review results:
+This skill can recommend other skills based on review results:
 
 | Review Score | Action | Skill Command |
 |--------------|--------|---------------|
-| 0-69 | Auto-optimize | `/skill code-optimizer` |
+| 0-69 | Recommend optimization | `/skill code-optimizer` |
 | 70-84 | Ask user, then optimize if yes | `/skill code-optimizer` |
 | 85-100 | Complete - no optimization needed | - |
 
@@ -527,13 +526,12 @@ Score: XX/100 requires optimization.
 Calling /skill code-optimizer...
 ```
 
-Then invoke the skill to continue the workflow.
+Then suggest invoking the skill to continue the workflow.
 
 ### Related Skills
 
 - **code-standards-checker**: Detailed standards compliance checking
-- **code-optimizer**: In-depth code optimization guide (auto-called after review)
-- **code-review-assistant**: Comprehensive code review assistant
+- **code-optimizer**: In-depth code optimization guide
 
 ## Advanced Usage
 

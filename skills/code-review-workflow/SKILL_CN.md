@@ -147,7 +147,7 @@
 ### 对于 0-69 分（🔴🟠 自动优化）：
 Score: XX/100 requires optimization.
 
-Starting automatic optimization...
+Recommended next step: `/skill code-optimizer`
 [Execute: /skill code-optimizer]
 
 ### 对于 70-84 分（🟡 询问用户）：
@@ -392,7 +392,7 @@ src/payment.ts
 
 Score: 65/100 requires optimization.
 
-Starting automatic optimization...
+建议进行优化。
 ```
 
 **步骤3: 自动调用 code-optimizer**
@@ -533,8 +533,7 @@ Calling /skill code-optimizer...
 ### 相关技能
 
 - **code-standards-checker**: 详细的标准规范检查
-- **code-optimizer**: 深度的代码优化指南（审查后自动调用）
-- **code-review-assistant**: 综合的代码审查助手
+- **code-optimizer**: 深度的代码优化指南
 
 ## 进阶使用
 
