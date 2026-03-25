@@ -1,11 +1,18 @@
 # Code Optimizer Task Document
 
 ## Metadata
-- **Skill**: code-optimizer (`co`)
+- **Task ID**: {TASK_ID}
+- **Skill**: {SKILL_NAME} (`co`)
 - **Project**: {PROJECT_NAME}
 - **Branch**: {BRANCH}
 - **Created**: {YYYY-MM-DD}
-- **Status**: 🔄 In Progress
+- **Status**: active
+- **Resolution**: 
+- **Current Phase**: {CURRENT_PHASE}
+- **Updated**: {UPDATED_AT}
+- **Next Action**: {NEXT_ACTION}
+- **Resume Prompt**: Continue from {CURRENT_PHASE}. Next: {NEXT_ACTION}.
+- **Exit Criteria**: {EXIT_CRITERIA}
 
 ## Task Overview
 {OPTIMIZATION_GOAL}

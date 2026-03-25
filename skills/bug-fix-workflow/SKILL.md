@@ -1,6 +1,21 @@
+---
+name: bug-fix-workflow
+description: Systematic bug fixing workflow. Use when a user needs structured help reproducing, diagnosing, fixing, and verifying a bug.
+---
+
 # Bug Fix Workflow Guide
 
 Guides developers through the complete bug fixing process, from issue discovery to deployment verification, ensuring systematic problem resolution.
+
+## First Response Contract
+
+Your first response after loading this skill must initialize workflow state before any diagnosis or edits.
+
+- Do not propose a fix yet.
+- Do not edit files yet.
+- Do not start root-cause analysis in depth yet.
+- First resolve the helper path, run `project-scan.sh`, run `task-tracker.sh resume ...`, and if resuming an existing task, run `render-task-summary.sh`.
+- Only after those commands succeed may you reproduce, diagnose, or modify code.
 
 ## Use Cases
 
@@ -41,6 +56,56 @@ Problem symptoms: [description]
 Error message: [paste]
 Related code: [paste code]
 ```
+
+## Required Startup Workflow
+
+Before making any code changes, you MUST complete these steps in order.
+
+1. Resolve the helper path.
+   - Prefer `$HOME/.claude/skills/.yoskills/scripts/` when it exists.
+   - Otherwise use `$HOME/.codex/skills/.yoskills/scripts/` when it exists.
+   - Only when working inside the `yoskills` repository itself, use `./scripts/`.
+2. Run `project-scan.sh --format json` with the resolved helper path.
+3. Run `task-tracker.sh resume bug-fix-workflow "<bug summary>"` with the resolved helper path.
+4. If the task already existed, run `render-task-summary.sh bug-fix-workflow --format markdown` with the resolved helper path.
+5. Only after task tracking is initialized may you reproduce, inspect, or edit code.
+
+Never start editing files immediately after loading this skill.
+If you skipped any startup step, stop and run it first.
+
+## Required Runtime Behavior
+
+- Treat task tracking as mandatory workflow state, not optional guidance.
+- Use `task-tracker.sh current bug-fix-workflow` when you need a quick state check.
+- After each major milestone, run:
+  `task-tracker.sh note bug-fix-workflow "<progress note>" --phase "<current phase>" --next "<next action>"`
+- If work cannot continue, run one of:
+  - `task-tracker.sh pause bug-fix-workflow "<reason>"`
+  - `task-tracker.sh block bug-fix-workflow "<reason>"`
+  - `task-tracker.sh cancel bug-fix-workflow "<reason>"`
+- When the bug is fixed and verified, run:
+  `task-tracker.sh complete bug-fix-workflow "<completion note>"`
+
+## Language Contract
+
+Unless there is a clear product, localization, or repository-specific requirement:
+
+- Write source-code comments in English.
+- Write log messages in English.
+- Keep internal identifiers and developer-facing code text in English.
+- Use Chinese in assistant replies when the user is communicating in Chinese.
+- Only introduce Chinese into code when the file is intentionally user-facing, localized, or the user explicitly asks for it.
+
+## Implementation Contract
+
+Any code change made under this skill should aim to satisfy standards and completeness requirements before review, not after review.
+
+- Meet code standards during implementation instead of leaving obvious cleanup for review.
+- A bug fix should usually include a regression test or another verification artifact that proves the bug is covered.
+- If a regression test is not added, explain why the issue cannot be covered reasonably.
+- Evaluate whether docs, config examples, changelog notes, or rollout guidance also need updates.
+- Keep fixes behavior-focused and minimal unless the user explicitly asks for broader refactoring.
+- Run the smallest relevant verification steps before concluding the task, and explicitly state what could not be verified.
 
 ## Bug Fix Workflow
 

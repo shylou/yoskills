@@ -1,15 +1,31 @@
+---
+name: code-review-workflow
+description: Structured code review workflow. Use when a user wants code review, scoring, issue identification, and explicit next-step recommendations after changes.
+---
+
 # Code Review Workflow
 
 Code review workflow that conducts comprehensive code quality checks, scoring, and optimization recommendations after code modifications.
+
+## First Response Contract
+
+Your first response after loading this skill must establish lightweight review context before giving deep findings.
+
+- Do not jump straight to code-quality conclusions.
+- Do not recommend optimization before review evidence exists.
+- First resolve the helper path, run `project-scan.sh`, and run `review-prep.sh`.
+- Include standards compliance in the review by default.
+- Only invoke `code-standards-checker` explicitly when standards issues are numerous, language-specific, or likely to dominate the review outcome.
 
 ## Execution Requirements
 
 When this skill is invoked, follow this workflow:
 
-1. **Perform code review** and generate score (0-100)
-2. **Make intelligent decision** based on score (see "Intelligent Decision" section below)
-3. **Recommend the next step** - either suggest code-optimizer or ask user
-4. **End with a clear next step** - do not stop at vague findings
+1. **Collect cheap review facts** and define scope
+2. **Perform code review** and generate score (0-100)
+3. **Make intelligent decision** based on score (see "Intelligent Decision" section below)
+4. **Recommend the next step** - either suggest code-optimizer or ask user
+5. **End with a clear next step** - do not stop at vague findings
 
 Do not end with findings alone; conclude with a concrete recommendation.
 
@@ -72,6 +88,20 @@ Only basic checks, no optimization needed
 ## Workflow
 
 This skill executes the following steps:
+
+### 0. Collect Cheap Review Facts
+Before deep review, gather lightweight context with:
+
+1. Resolve the helper path.
+   - Prefer `$HOME/.claude/skills/.yoskills/scripts/` when it exists.
+   - Otherwise use `$HOME/.codex/skills/.yoskills/scripts/` when it exists.
+   - Only when working inside the `yoskills` repository itself, use `./scripts/`.
+2. Run:
+   - `project-scan.sh --format json`
+   - `review-prep.sh --format json`
+3. If the review is standards-heavy, strict, or language-specific, explicitly invoke `code-standards-checker` for a deeper standards pass and fold the findings into the final review report.
+
+Use these outputs to identify review scope, touched tests, config changes, risk hints, and TODO/FIXME markers without spending prompt tokens on repository-wide scanning.
 
 ### 1. User Confirmation
 ```
@@ -177,8 +207,8 @@ Range: 0-100 points
 |-------|-------|--------|--------|
 | 85-100 | 🟢 Excellent | Excellent | Continue testing |
 | 70-84 | 🟡 Good | Good | Ask user |
-| 50-69 | 🟠 Fair | Fair | Auto-optimize |
-| 0-49 | 🔴 Poor | Poor | Auto-optimize |
+| 50-69 | 🟠 Fair | Fair | Recommend optimization |
+| 0-49 | 🔴 Poor | Poor | Strongly recommend optimization |
 
 ## Review Dimensions
 
@@ -236,16 +266,16 @@ lenient:
   maxOptimizationRounds: 1
 ```
 
-### Auto-fix Options
+### Remediation Categories
 
 ```yaml
-autoFix:
-  enabled: true
+remediation:
+  safeHandoffToCodeOptimizer: true
   categories:
-    - formatting      # formatting
+    - formatting      # formatting cleanup
     - imports         # import organization
     - deadCode        # dead code removal
-    - simpleRefactors # simple refactoring
+    - simpleRefactors # behavior-preserving cleanup
 ```
 
 ## Output Formats
@@ -297,7 +327,7 @@ autoFix:
     • Clean up unused imports
 
   Optimization Plan:
-    • Auto-fixable: 2 issues
+    • Safe handoff to code-optimizer: 2 issues
     • Manual fixes: 3 issues
     • Estimated effort: 10 minutes
 ```
@@ -401,8 +431,8 @@ Optimization is recommended.
 **Step 4: If used, code-optimizer can continue the optimization workflow**
 ```
 🔍 Checking for existing tasks...
-📝 No existing task found for project 'myproject'
-📄 Creating new task: co_myproject_main_20260320.md
+📝 No active task found for skill 'code-optimizer'
+📄 Creating new task: co_20260323_001.md
 
 Starting code optimization...
 ```
@@ -523,14 +553,14 @@ When optimization is needed, use this exact format:
 ```
 Score: XX/100 requires optimization.
 
-Calling /skill code-optimizer...
+Recommended next step: /skill code-optimizer
 ```
 
 Then suggest invoking the skill to continue the workflow.
 
 ### Related Skills
 
-- **code-standards-checker**: Detailed standards compliance checking
+- **code-standards-checker**: Detailed standards compliance checking when standards concerns dominate the review
 - **code-optimizer**: In-depth code optimization guide
 
 ## Advanced Usage

@@ -2,16 +2,27 @@
 
 自动化代码审查工作流，在代码修改后进行全面的代码质量检查、评分和优化建议。
 
+## 首次响应契约
+
+加载该技能后的第一条响应，必须先建立轻量审查上下文，再给出深度结论。
+
+- 不要直接跳到代码质量结论。
+- 不要在没有审查证据前直接建议优化。
+- 先解析 helper 路径，运行 `project-scan.sh` 与 `review-prep.sh`。
+- 标准符合性默认是 review 的内建维度。
+- 只有在标准问题很多、语言特定规范占主导，或用户明确要求严格规范审查时，才显式调用 `code-standards-checker` 做更深一层检查。
+
 ## ⚠️ 执行要求
 
-当调用此技能时，必须按照以下完整工作流程执行：
+当调用此技能时，必须按照以下工作流程执行：
 
-1. **执行代码审查**并生成分数（0-100分）
-2. **做出智能决策**，根据分数决定后续操作（见下方"智能决策"部分）
-3. **执行决策** - 调用 code-optimizer 或询问用户
-4. **绝不中途停止** - 必须继续执行下一步
+1. **收集轻量审查上下文**
+2. **执行代码审查**并生成分数（0-100分）
+3. **做出智能决策**，根据分数决定后续操作（见下方"智能决策"部分）
+4. **推荐下一步** - 建议 code-optimizer 或询问用户
+5. **绝不中途停止** - 必须以明确下一步结束
 
-**不要只报告问题就停止。** 如果需要优化，工作流必须继续到优化步骤。
+**不要只报告问题就停止。** 必须给出明确的后续建议。
 
 ## 适用场景
 
@@ -73,6 +84,19 @@
 
 本技能执行以下步骤：
 
+### 0. 收集低成本审查事实
+
+在深入审查前，先做轻量信息收集：
+
+1. 解析 helper 路径。
+   - 优先使用 `$HOME/.claude/skills/.yoskills/scripts/`
+   - 其次使用 `$HOME/.codex/skills/.yoskills/scripts/`
+   - 仅在 `yoskills` 仓库内工作时，使用 `./scripts/`
+2. 运行：
+   - `project-scan.sh --format json`
+   - `review-prep.sh --format json`
+3. 如果本次审查是严格模式、规范问题占主导，或明显依赖语言特定规范，再显式调用 `code-standards-checker`，并把结果并入最终审查结论。
+
 ### 1. 用户确认
 ```
 代码修改完成
@@ -101,8 +125,8 @@
 
 | 分数范围 | 操作 | 执行的命令 |
 |---------|------|-----------|
-| 0-49 | 🔴 **自动优化** | 立即调用 `/skill code-optimizer` |
-| 50-69 | 🟠 **自动优化** | 立即调用 `/skill code-optimizer` |
+| 0-49 | 🔴 **强烈建议优化** | 推荐 `/skill code-optimizer` |
+| 50-69 | 🟠 **建议优化** | 推荐 `/skill code-optimizer` |
 | 70-84 | 🟡 **询问用户** | "Score: XX/100. Run optimization? (y/n)" |
 | 85-100 | 🟢 **继续测试** | "代码质量优秀。可以进行测试。" |
 
@@ -238,16 +262,16 @@ lenient:
   maxOptimizationRounds: 1
 ```
 
-### 自动修复选项
+### 整改分类
 
 ```yaml
-autoFix:
-  enabled: true
+remediation:
+  safeHandoffToCodeOptimizer: true
   categories:
-    - formatting      # 格式化
+    - formatting      # 格式化清理
     - imports         # 导入整理
     - deadCode        # 死代码删除
-    - simpleRefactors # 简单重构
+    - simpleRefactors # 不改变行为的简单重构
 ```
 
 ## 输出格式
@@ -299,7 +323,7 @@ autoFix:
     • 清理未使用的导入
 
   Optimization Plan:
-    • Auto-fixable: 2 issues
+    • Safe handoff to code-optimizer: 2 issues
     • Manual fixes: 3 issues
     • Estimated effort: 10 minutes
 ```
@@ -525,14 +549,14 @@ Starting code optimization...
 ```
 Score: XX/100 requires optimization.
 
-Calling /skill code-optimizer...
+Recommended next step: /skill code-optimizer
 ```
 
-然后调用该技能以继续工作流程。
+然后建议调用该技能以继续工作流程。
 
 ### 相关技能
 
-- **code-standards-checker**: 详细的标准规范检查
+- **code-standards-checker**: 当标准规范问题占主导时，做更细致的规范检查
 - **code-optimizer**: 深度的代码优化指南
 
 ## 进阶使用

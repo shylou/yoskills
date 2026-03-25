@@ -15,7 +15,9 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 SKILLS_DIR="$PROJECT_DIR/skills"
-CLAUDE_SKILLS_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
+TARGET_NAME="${YOSKILLS_TARGET_NAME:-Claude Code}"
+TARGET_SKILLS_DIR="${YOSKILLS_TARGET_DIR:-${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}}"
+TARGET_SUPPORT_DIR="$TARGET_SKILLS_DIR/.yoskills"
 
 # Skills metadata
 declare -A SKILL_DESCRIPTIONS=(
@@ -46,6 +48,39 @@ declare -A SKILL_TRACKING=(
 VERSION_FILE="$PROJECT_DIR/.yoskills-version"
 VERSION="1.0.0"
 
+sync_support_bundle() {
+    local tmp_support_dir
+    tmp_support_dir="$(mktemp -d "$TARGET_SKILLS_DIR/.yoskills.tmp.XXXXXX")"
+    mkdir -p "$tmp_support_dir/scripts" "$tmp_support_dir/templates" "$tmp_support_dir/schemas"
+
+    local helper_file
+    for helper_file in \
+        task-tracker.sh task-tracker.py \
+        project-scan.sh project-scan.py \
+        review-prep.sh review-prep.py \
+        optimizer-prep.sh optimizer-prep.py \
+        render-task-summary.sh render-task-summary.py \
+        task_tracker_lib.py; do
+        if [ -f "$SCRIPT_DIR/$helper_file" ]; then
+            cp "$SCRIPT_DIR/$helper_file" "$tmp_support_dir/scripts/$helper_file"
+            case "$helper_file" in
+                *.sh|*.py) chmod +x "$tmp_support_dir/scripts/$helper_file" ;;
+            esac
+        fi
+    done
+
+    if [ -d "$PROJECT_DIR/templates/task-tracking" ]; then
+        cp -r "$PROJECT_DIR/templates/task-tracking" "$tmp_support_dir/templates/"
+    fi
+
+    if [ -d "$PROJECT_DIR/schemas" ]; then
+        cp -r "$PROJECT_DIR/schemas/." "$tmp_support_dir/schemas/"
+    fi
+
+    rm -rf "$TARGET_SUPPORT_DIR"
+    mv "$tmp_support_dir" "$TARGET_SUPPORT_DIR"
+}
+
 # Display help
 show_help() {
     echo "YOSkills Installer v${VERSION}"
@@ -53,12 +88,12 @@ show_help() {
     echo "Usage: $0 [COMMAND] [ARGUMENTS]"
     echo ""
     echo "Commands:"
-    echo "  install [skill]           Install skills to Claude skills directory"
+    echo "  install [skill]           Install skills to ${TARGET_NAME} skills directory"
     echo "                            If skill not specified, install all skills"
     echo "  restore <skill> <backup>  Restore specific skill from backup"
     echo "  restore <backup>          Restore all skills from backup"
     echo "                            Use 'list-backups' to see available backups"
-    echo "  remove <skill>            Remove specific skill from Claude skills directory"
+    echo "  remove <skill>            Remove specific skill from ${TARGET_NAME} skills directory"
     echo "  list                      List all available skills with descriptions"
     echo "  list-backups              List all available backups"
     echo "  help                      Show this help message"
@@ -129,7 +164,7 @@ list_backups() {
     echo -e "${BLUE}=================================${NC}"
     echo ""
 
-    local BACKUPS=$(ls -d "$CLAUDE_SKILLS_DIR"/.backup_* 2>/dev/null || true)
+    local BACKUPS=$(ls -d "$TARGET_SKILLS_DIR"/.backup_* 2>/dev/null || true)
 
     if [ -z "$BACKUPS" ]; then
         echo -e "${YELLOW}No backups found.${NC}"
@@ -187,7 +222,7 @@ restore_skill() {
         exit 1
     fi
 
-    if [ ! -d "$CLAUDE_SKILLS_DIR/.backup_$backup_name" ]; then
+    if [ ! -d "$TARGET_SKILLS_DIR/.backup_$backup_name" ]; then
         echo -e "${RED}Error: Backup not found: $backup_name${NC}"
         echo ""
         echo "Available backups:"
@@ -197,11 +232,11 @@ restore_skill() {
 
     # Validate skill name
     if [ -n "$skill_name" ] && [ "$skill_name" != "all" ]; then
-        if [ ! -d "$CLAUDE_SKILLS_DIR/.backup_$backup_name/$skill_name" ]; then
+        if [ ! -d "$TARGET_SKILLS_DIR/.backup_$backup_name/$skill_name" ]; then
             echo -e "${RED}Error: Backup does not contain '$skill_name'${NC}"
             echo ""
             echo "Available skills in backup $backup_name:"
-            local BACKUP_DIR="$CLAUDE_SKILLS_DIR/.backup_$backup_name"
+            local BACKUP_DIR="$TARGET_SKILLS_DIR/.backup_$backup_name"
             for skill in "${!SKILL_DESCRIPTIONS[@]}"; do
                 if [ -d "$BACKUP_DIR/$skill" ]; then
                     echo "  - $skill"
@@ -213,7 +248,7 @@ restore_skill() {
 
     # Create backup of current state before restoring
     echo -e "${BLUE}Creating backup of current skills...${NC}"
-    CURRENT_BACKUP="$CLAUDE_SKILLS_DIR/.backup_before_restore_$(date +%Y%m%d_%H%M%S)"
+    CURRENT_BACKUP="$TARGET_SKILLS_DIR/.backup_before_restore_$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$CURRENT_BACKUP"
 
     local skills_to_restore=()
@@ -221,7 +256,7 @@ restore_skill() {
     if [ -z "$skill_name" ] || [ "$skill_name" = "all" ]; then
         # Restore all skills
         for skill in "${!SKILL_DESCRIPTIONS[@]}"; do
-            if [ -d "$CLAUDE_SKILLS_DIR/.backup_$backup_name/$skill" ]; then
+            if [ -d "$TARGET_SKILLS_DIR/.backup_$backup_name/$skill" ]; then
                 skills_to_restore+=("$skill")
             fi
         done
@@ -231,11 +266,15 @@ restore_skill() {
     fi
 
     for skill in "${skills_to_restore[@]}"; do
-        if [ -d "$CLAUDE_SKILLS_DIR/$skill" ]; then
-            cp -r "$CLAUDE_SKILLS_DIR/$skill" "$CURRENT_BACKUP/"
+        if [ -d "$TARGET_SKILLS_DIR/$skill" ]; then
+            cp -r "$TARGET_SKILLS_DIR/$skill" "$CURRENT_BACKUP/"
             echo -e "  ${YELLOW}Backed up${NC} $skill"
         fi
     done
+    if [ -d "$TARGET_SUPPORT_DIR" ]; then
+        cp -r "$TARGET_SUPPORT_DIR" "$CURRENT_BACKUP/"
+        echo -e "  ${YELLOW}Backed up${NC} .yoskills support bundle"
+    fi
     echo -e "${GREEN}✓ Current state backed up to: $CURRENT_BACKUP${NC}"
     echo ""
 
@@ -244,14 +283,19 @@ restore_skill() {
     local RESTORED_COUNT=0
 
     for skill in "${skills_to_restore[@]}"; do
-        rm -rf "$CLAUDE_SKILLS_DIR/$skill"
-        if cp -r "$CLAUDE_SKILLS_DIR/.backup_$backup_name/$skill" "$CLAUDE_SKILLS_DIR/$skill"; then
+        rm -rf "$TARGET_SKILLS_DIR/$skill"
+        if cp -r "$TARGET_SKILLS_DIR/.backup_$backup_name/$skill" "$TARGET_SKILLS_DIR/$skill"; then
             echo -e "  ${GREEN}✓${NC} $skill"
             ((RESTORED_COUNT++))
         else
             echo -e "  ${RED}✗${NC} $skill - restore failed"
         fi
     done
+    if [ -d "$TARGET_SKILLS_DIR/.backup_$backup_name/.yoskills" ]; then
+        rm -rf "$TARGET_SUPPORT_DIR"
+        cp -r "$TARGET_SKILLS_DIR/.backup_$backup_name/.yoskills" "$TARGET_SUPPORT_DIR"
+        echo -e "  ${GREEN}✓${NC} .yoskills support bundle"
+    fi
 
     echo ""
     echo -e "${GREEN}✓ Restore complete! Restored $RESTORED_COUNT skill(s).${NC}"
@@ -270,7 +314,7 @@ remove_skill() {
     fi
 
     # Check if skill exists
-    if [ ! -d "$CLAUDE_SKILLS_DIR/$skill_name" ]; then
+    if [ ! -d "$TARGET_SKILLS_DIR/$skill_name" ]; then
         echo -e "${RED}Error: Skill not found: $skill_name${NC}"
         echo ""
         echo "Use '$0 list' to see available skills"
@@ -291,7 +335,7 @@ remove_skill() {
     echo ""
 
     # Remove skill
-    rm -rf "$CLAUDE_SKILLS_DIR/$skill_name"
+    rm -rf "$TARGET_SKILLS_DIR/$skill_name"
     echo -e "${GREEN}✓ Skill removed: $skill_name${NC}"
 }
 
@@ -304,11 +348,11 @@ install_skills() {
     echo -e "${BLUE}=================================${NC}"
     echo ""
 
-    # Check if Claude skills directory exists
-    if [ ! -d "$CLAUDE_SKILLS_DIR" ]; then
-        echo -e "${YELLOW}⚠ Claude skills directory not found: $CLAUDE_SKILLS_DIR${NC}"
+    # Check if target skills directory exists
+    if [ ! -d "$TARGET_SKILLS_DIR" ]; then
+        echo -e "${YELLOW}⚠ ${TARGET_NAME} skills directory not found: $TARGET_SKILLS_DIR${NC}"
         echo -e "${YELLOW}Creating directory...${NC}"
-        mkdir -p "$CLAUDE_SKILLS_DIR"
+        mkdir -p "$TARGET_SKILLS_DIR"
     fi
 
     # Check if skills directory exists
@@ -365,7 +409,7 @@ install_skills() {
     echo ""
 
     # Prompt for confirmation
-    echo -e "${YELLOW}This will install ${#skills_to_install[@]} skill(s) to: $CLAUDE_SKILLS_DIR${NC}"
+    echo -e "${YELLOW}This will install ${#skills_to_install[@]} skill(s) to: $TARGET_SKILLS_DIR${NC}"
     echo -ne "${YELLOW}Continue? [y/N] "
     read -r response
     if [[ ! "$response" =~ ^[Yy]$ ]]; then
@@ -376,21 +420,28 @@ install_skills() {
 
     # Create backup of existing skills
     echo -e "${BLUE}Creating backup of existing skills...${NC}"
-    BACKUP_DIR="$CLAUDE_SKILLS_DIR/.backup_$(date +%Y%m%d_%H%M%S)"
+    BACKUP_DIR="$TARGET_SKILLS_DIR/.backup_$(date +%Y%m%d_%H%M%S)"
     if ! mkdir -p "$BACKUP_DIR"; then
         echo -e "${RED}✗ Failed to create backup directory: $BACKUP_DIR${NC}"
         exit 1
     fi
 
     for skill in "${skills_to_install[@]}"; do
-        if [ -d "$CLAUDE_SKILLS_DIR/$skill" ]; then
+        if [ -d "$TARGET_SKILLS_DIR/$skill" ]; then
             echo -e "  ${YELLOW}Backing up${NC} $skill"
-            if ! cp -r "$CLAUDE_SKILLS_DIR/$skill" "$BACKUP_DIR/"; then
+            if ! cp -r "$TARGET_SKILLS_DIR/$skill" "$BACKUP_DIR/"; then
                 echo -e "${RED}✗ Failed to back up existing skill: $skill${NC}"
                 exit 1
             fi
         fi
     done
+    if [ -d "$TARGET_SUPPORT_DIR" ]; then
+        echo -e "  ${YELLOW}Backing up${NC} .yoskills support bundle"
+        if ! cp -r "$TARGET_SUPPORT_DIR" "$BACKUP_DIR/"; then
+            echo -e "${RED}✗ Failed to back up support bundle${NC}"
+            exit 1
+        fi
+    fi
     echo -e "${GREEN}✓ Backup created: $BACKUP_DIR${NC}"
     echo ""
 
@@ -403,12 +454,12 @@ install_skills() {
         local SKILL_PATH="$SKILLS_DIR/$skill"
 
         # Remove existing skill
-        if [ -d "$CLAUDE_SKILLS_DIR/$skill" ]; then
-            rm -rf "$CLAUDE_SKILLS_DIR/$skill"
+        if [ -d "$TARGET_SKILLS_DIR/$skill" ]; then
+            rm -rf "$TARGET_SKILLS_DIR/$skill"
         fi
 
         # Copy skill
-        if cp -r "$SKILL_PATH" "$CLAUDE_SKILLS_DIR/$skill"; then
+        if cp -r "$SKILL_PATH" "$TARGET_SKILLS_DIR/$skill"; then
             echo -e "  ${GREEN}✓${NC} $skill"
             ((INSTALLED_COUNT++))
         else
@@ -419,10 +470,20 @@ install_skills() {
 
     echo ""
 
+    echo -e "${BLUE}Installing helper bundle...${NC}"
+    if sync_support_bundle; then
+        echo -e "  ${GREEN}✓${NC} .yoskills helper bundle"
+    else
+        echo -e "  ${RED}✗${NC} .yoskills helper bundle - copy failed"
+        FAILED_COUNT=$((FAILED_COUNT + 1))
+    fi
+
+    echo ""
+
     # Copy SKILLS_INDEX.md if it exists in the source repository
     if [ -f "$SKILLS_DIR/SKILLS_INDEX.md" ]; then
         echo -e "${BLUE}Updating SKILLS_INDEX.md...${NC}"
-        if cp "$SKILLS_DIR/SKILLS_INDEX.md" "$CLAUDE_SKILLS_DIR/SKILLS_INDEX.md"; then
+            if cp "$SKILLS_DIR/SKILLS_INDEX.md" "$TARGET_SKILLS_DIR/SKILLS_INDEX.md"; then
             echo -e "  ${GREEN}✓${NC} SKILLS_INDEX.md"
             echo ""
         else
@@ -443,7 +504,7 @@ install_skills() {
     if [ $FAILED_COUNT -gt 0 ]; then
         echo -e "Failed:    ${RED}$FAILED_COUNT${NC} skill(s)"
     fi
-    echo -e "Location:  $CLAUDE_SKILLS_DIR"
+    echo -e "Location:  $TARGET_SKILLS_DIR"
     echo -e "Backup:    $BACKUP_DIR"
     echo ""
 
@@ -451,12 +512,26 @@ install_skills() {
     echo -e "${BLUE}Verifying installation...${NC}"
     local VERIFIED_COUNT=0
     for skill in "${skills_to_install[@]}"; do
-        if [ -d "$CLAUDE_SKILLS_DIR/$skill" ] && [ -f "$CLAUDE_SKILLS_DIR/$skill/SKILL.md" ]; then
+        if [ -d "$TARGET_SKILLS_DIR/$skill" ] && [ -f "$TARGET_SKILLS_DIR/$skill/SKILL.md" ]; then
             ((VERIFIED_COUNT++))
         fi
     done
 
-    if [ $VERIFIED_COUNT -eq $INSTALLED_COUNT ]; then
+    local SUPPORT_VERIFIED=1
+    local helper_file
+    for helper_file in \
+        task-tracker.sh task-tracker.py \
+        project-scan.sh project-scan.py \
+        review-prep.sh review-prep.py \
+        optimizer-prep.sh optimizer-prep.py \
+        render-task-summary.sh render-task-summary.py \
+        task_tracker_lib.py; do
+        if [ -f "$SCRIPT_DIR/$helper_file" ] && [ ! -f "$TARGET_SUPPORT_DIR/scripts/$helper_file" ]; then
+            SUPPORT_VERIFIED=0
+        fi
+    done
+
+    if [ $VERIFIED_COUNT -eq $INSTALLED_COUNT ] && [ $SUPPORT_VERIFIED -eq 1 ] && [ $FAILED_COUNT -eq 0 ]; then
         echo -e "${GREEN}✓ All skills verified!${NC}"
         echo ""
         echo -e "${GREEN}YOSkills installation complete! 🎉${NC}"
@@ -473,9 +548,17 @@ install_skills() {
         echo -e "  $0 restore <backup_name>          # Restore all skills"
         echo ""
         echo -e "${BLUE}Task tracker helper:${NC}"
-        echo -e "  ./scripts/task-tracker.sh path"
-        echo -e "  ./scripts/task-tracker.sh resume code-optimizer \"Refactor request pipeline\""
-        echo -e "  ./scripts/task-tracker.sh complete code-optimizer \"Optimization finished\""
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/task-tracker.sh path"
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/task-tracker.sh resume code-optimizer \"Refactor request pipeline\""
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/task-tracker.sh complete code-optimizer \"Optimization finished\""
+        echo -e "${BLUE}Project scan helper:${NC}"
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/project-scan.sh --format json"
+        echo -e "${BLUE}Review prep helper:${NC}"
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/review-prep.sh --format json"
+        echo -e "${BLUE}Optimizer prep helper:${NC}"
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/optimizer-prep.sh --format json"
+        echo -e "${BLUE}Task summary helper:${NC}"
+        echo -e "  $TARGET_SUPPORT_DIR/scripts/render-task-summary.sh code-optimizer --format markdown"
         echo ""
         echo -e "See ${YELLOW}README.md${NC} and ${YELLOW}TASK_TRACKING.md${NC} for usage details."
         exit 0

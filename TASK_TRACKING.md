@@ -1,6 +1,6 @@
-# Task Tracking Conventions
+# Task Tracking System
 
-YOSkills defines recommended task tracking conventions for systematic development workflows.
+YOSkills uses a lightweight task tracking system for systematic development workflows.
 
 ## Supported Skills
 
@@ -29,12 +29,16 @@ Recommended workflow:
    - Branch: `git branch --show-current || echo "main"`
 
 2. **Check for existing tasks**:
-   - Searches `~/.claude/projects/<encoded-git-root>/memory/tasks/`
-   - Pattern: `{skill_alias}_{project}_*.md`
+   - Reads `~/.claude/projects/<encoded-git-root>/memory/tasks/_index.json`
+   - Restores the current `active` task for the skill when present
 
-3. **Resume or create**:
-   - **Existing task found**: Resume from the last recorded state
-   - **No task found**: Create a new task document
+3. **Capture project facts**:
+   - Run `project-scan.sh` to collect repo root, branch, changed files, language hints, and config files
+   - Prefer this lightweight scan before pulling large file contents into the prompt
+
+4. **Resume or create**:
+   - **Existing active task found**: Resume from the recorded phase and next action
+   - **No active task found**: Create a new task document and register it in the index
 
 You can use the helper script to apply the same conventions:
 
@@ -42,17 +46,45 @@ You can use the helper script to apply the same conventions:
 # Show the storage directory for the current project
 ./scripts/task-tracker.sh path
 
-# Create a new task file from a built-in template
-./scripts/task-tracker.sh init code-optimizer "Refactor request pipeline"
+# Capture lightweight project facts before deeper analysis
+./scripts/project-scan.sh --format json
 
-# Reuse the latest task for the current project and branch, or create one
+# Collect review or optimization candidates with structured output
+./scripts/review-prep.sh --format json
+./scripts/optimizer-prep.sh --format json
+
+# Recover the active task with a compact summary
+./scripts/render-task-summary.sh code-optimizer --format markdown
+
+# Reuse the active task for this skill, or create one
 ./scripts/task-tracker.sh resume code-optimizer "Refactor request pipeline"
 
-# Resolve the latest task for the current project and branch
-./scripts/task-tracker.sh latest code-optimizer
+# Show the active task summary
+./scripts/task-tracker.sh current code-optimizer
 
-# Mark the latest task as completed
+# Save progress and update structured state
+./scripts/task-tracker.sh note code-optimizer "Finished cleanup phase" \
+  --phase "Phase 2: Cleanup" \
+  --next "Run standards checks on modified files"
+
+# Pause or block the current task if it cannot proceed
+./scripts/task-tracker.sh pause code-optimizer "Waiting for design clarification"
+./scripts/task-tracker.sh block code-optimizer "Waiting for upstream dependency"
+
+# Resolve, inspect, or review history
 ./scripts/task-tracker.sh complete code-optimizer "Optimization finished"
+./scripts/task-tracker.sh latest code-optimizer
+./scripts/task-tracker.sh list code-optimizer
+```
+
+After installation, the same helpers are available from the installed skill bundle:
+
+```bash
+~/.claude/skills/.yoskills/scripts/project-scan.sh --format json
+~/.claude/skills/.yoskills/scripts/review-prep.sh --format json
+~/.claude/skills/.yoskills/scripts/optimizer-prep.sh --format json
+~/.claude/skills/.yoskills/scripts/render-task-summary.sh code-optimizer --format markdown
+~/.claude/skills/.yoskills/scripts/task-tracker.sh current code-optimizer
 ```
 
 ### 2. Task Document Format
@@ -61,10 +93,18 @@ You can use the helper script to apply the same conventions:
 # {SKILL_NAME} Task Document
 
 ## Metadata
+- **Task ID**: {TASK_ID}
+- **Skill**: {SKILL_NAME}
 - **Project**: {PROJECT_NAME}
 - **Branch**: {BRANCH}
 - **Created**: {YYYY-MM-DD}
-- **Status**: 🔄 In Progress | ✅ Completed | ⏸️ Paused
+- **Status**: active | paused | blocked | completed | cancelled
+- **Resolution**:
+- **Current Phase**: {CURRENT_PHASE}
+- **Updated**: {UPDATED_AT}
+- **Next Action**: {NEXT_ACTION}
+- **Resume Prompt**: {RESUME_PROMPT}
+- **Exit Criteria**: {EXIT_CRITERIA}
 
 ## Task Overview
 {BRIEF_DESCRIPTION}
@@ -93,13 +133,14 @@ You can use the helper script to apply the same conventions:
 Task documents follow this naming pattern:
 
 ```
-{skill_alias}_{project_name}_{branch}_{date}.md
+{skill_alias}_{date}_{sequence}.md
 ```
 
 **Examples**:
-- `co_myproject_main_20260320.md`
-- `bfw_api-service_feature-auth_20260320.md`
-- `fdw_dashboard_develop_20260320.md`
+- `co_20260323_001.md`
+- `co_20260323_002.md`
+- `bfw_20260323_001.md`
+- `fdw_20260323_001.md`
 
 **Skill Aliases**:
 | Skill | Alias |
@@ -116,14 +157,14 @@ Task documents follow this naming pattern:
 └────────┬────────┘
          ↓
 ┌─────────────────┐
-│ Check for       │
-│ existing tasks  │
+│ Read active task│
+│ from _index.json│
 └────────┬────────┘
          ↓
     ┌────┴────┐
     ↓         ↓
 ┌───────┐ ┌──────────┐
-│ Found │ │ Not Found│
+│ Active│ │ None     │
 └───┬───┘ └────┬─────┘
     ↓          ↓
 ┌───────┐ ┌──────────┐
@@ -134,7 +175,7 @@ Task documents follow this naming pattern:
          ↓
 ┌─────────────────┐
 │ Execute Task    │
-│ Update Progress │
+│ Update State    │
 └────────┬────────┘
          ↓
 ┌─────────────────┐
@@ -153,12 +194,24 @@ Task documents follow this naming pattern:
 
 ### 5. Task Completion
 
-A task is marked complete when:
+The helper script supports these state transitions:
+
+- `resume`: restore the current `active` task for the skill, or create a new one
+- `note`: update `Current Phase`, `Next Action`, `Resume Prompt`, and `Updated`
+- `pause`: mark the task as `paused`
+- `block`: mark the task as `blocked` with resolution `blocked_external`
+- `cancel`: mark the task as `cancelled` with resolution `wont_do`
+- `complete`: mark the task as `completed` with resolution `done`
+
+A task is typically marked complete when:
 
 1. **User requests completion**: User explicitly states the task is done
 2. **All todos completed**: All items in the execution plan are checked off
 
-The helper script can also mark the latest task as completed by updating the status field and appending a changelog entry.
+The helper script can also:
+- Append progress notes to the active task
+- Update `Current Phase`, `Next Action`, `Resume Prompt`, and `Status`
+- Mark terminal tasks as completed or cancelled and remove them from the active index
 
 ### 6. Suggested Storage Location
 
@@ -171,6 +224,16 @@ For this repository, the helper script resolves it to:
 ```
 ~/.claude/projects/-root-opendev-yoskills/memory/tasks/
 ```
+
+Files stored there:
+- `_index.json`: compact state used for fast task restore
+- `{task_id}.md`: detailed task document with metadata, plan, and changelog
+
+The index is intentionally small so a new conversation can restore task state by reading:
+
+1. `_index.json`
+2. The active task header
+3. The task body only when deeper context is needed
 
 **Why external storage?**
 - Task documents are personal working notes, not project code
@@ -193,14 +256,15 @@ Copy and adapt them when you want lightweight persistence without adding project
 User: /skill code-optimizer
 
 Suggested assistant behavior:
-🔍 Checking for existing tasks...
-📝 No existing task found for project 'myapp'
-📄 Creating new task: co_myapp_main_20260320.md
+🔍 Checking active task index...
+📝 No active task found for skill 'code-optimizer'
+📄 Creating new task: co_20260323_001.md
 
 ## Code Optimization Task Created
-- Project: myapp
-- Branch: main
-- Status: 🔄 In Progress
+- Status: active
+- Current phase: Phase 1: Baseline Analysis
+- Next action: Identify optimization scope and choose priority areas
+- Resume prompt: Continue from Phase 1: Baseline Analysis. Next: Identify optimization scope and choose priority areas.
 
 Starting optimization analysis...
 ```
@@ -211,55 +275,15 @@ Starting optimization analysis...
 User: /skill code-optimizer
 
 Suggested assistant behavior:
-🔍 Checking for existing tasks...
-📓 Found existing task: co_myapp_main_20260320.md
+🔍 Checking active task index...
+📓 Found active task: co_20260323_001.md
 📂 Resuming from: Phase 2 - Code Cleanup (3/5 complete)
 
 Current status:
-- ✅ Phase 1: Analysis complete
-- 🔄 Phase 2: Code cleanup (60% complete)
-- ⏳ Phase 3: Standards check (pending)
+- Status: active
+- Current phase: Phase 2: Cleanup
+- Next action: Run standards checks on modified files
+- Resume prompt: Continue from Phase 2: Cleanup. Next: Run standards checks on modified files.
 
 Continue with code cleanup?
-```
-
-## Task Document Template
-
-Copy this template for new task tracking implementations:
-
-```markdown
-# {SKILL_NAME} Task Document
-
-## Metadata
-- **Project**: {PROJECT_NAME}
-- **Branch**: {BRANCH}
-- **Created**: {DATE}
-- **Status**: 🔄 In Progress
-
-## Task Overview
-{BRIEF_DESCRIPTION}
-
-## Execution Plan
-
-### Phase 1: {PHASE_NAME}
-- [ ] Task 1.1
-- [ ] Task 1.2
-
-### Phase 2: {PHASE_NAME}
-- [ ] Task 2.1
-
-## Progress Tracking
-| Phase | Progress | Status |
-|-------|----------|--------|
-| Phase 1 | 0/2 | ⏳ |
-| Phase 2 | 0/1 | ⏳ |
-
-## Change Log
-
-### {DATE} Start
-- Created task document
-- Started Phase 1
-
-## Notes
-{ADDITIONAL_NOTES}
 ```

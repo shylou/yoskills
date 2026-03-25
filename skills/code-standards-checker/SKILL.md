@@ -1,3 +1,8 @@
+---
+name: code-standards-checker
+description: Code standards and best-practice checking workflow. Use when a user wants a style, maintainability, robustness, or language-specific standards review.
+---
+
 # Code Standards Checker
 
 Checks code compliance with best practices based on general development standards, providing specific improvement recommendations.
@@ -48,6 +53,16 @@ Code A: [code A]
 Code B: [code B]
 ```
 
+## Language Contract Check
+
+Unless there is a clear product, localization, or repository-specific requirement, check for the following:
+
+- Source-code comments should default to English.
+- Log messages should default to English.
+- Internal identifiers and developer-facing code text should remain in English.
+- Chinese may be appropriate in assistant replies to users who are communicating in Chinese.
+- Chinese inside code should usually be limited to intentionally localized or user-facing text.
+
 ## Check Dimensions
 
 ### General Dimensions
@@ -57,6 +72,7 @@ Code B: [code B]
 - Understandable logic
 - Appropriate comments
 - Clear structure
+- Consistent engineering language in comments and code text
 
 #### 2. Maintainability
 - Follow DRY principle
@@ -69,6 +85,7 @@ Code B: [code B]
 - Boundary condition handling
 - Sufficient input validation
 - Correct exception handling
+- Logging that is clear and consistent for developers
 
 ### Python-Specific Dimensions
 

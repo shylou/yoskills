@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yoskills.local/schemas/task-state.schema.json",
+  "title": "YOSkills Task State",
+  "type": "object",
+  "required": [
+    "task_id",
+    "skill",
+    "status",
+    "resolution",
+    "current_phase",
+    "next_action",
+    "resume_prompt",
+    "updated_at",
+    "file"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "paused", "blocked", "completed", "cancelled"]
+    },
+    "resolution": {
+      "type": "string"
+    },
+    "current_phase": {
+      "type": "string"
+    },
+    "next_action": {
+      "type": "string"
+    },
+    "resume_prompt": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

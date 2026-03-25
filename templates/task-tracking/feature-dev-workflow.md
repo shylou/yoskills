@@ -1,11 +1,18 @@
 # Feature Development Workflow Task Document
 
 ## Metadata
-- **Skill**: feature-dev-workflow (`fdw`)
+- **Task ID**: {TASK_ID}
+- **Skill**: {SKILL_NAME} (`fdw`)
 - **Project**: {PROJECT_NAME}
 - **Branch**: {BRANCH}
 - **Created**: {YYYY-MM-DD}
-- **Status**: 🔄 In Progress
+- **Status**: active
+- **Resolution**: 
+- **Current Phase**: {CURRENT_PHASE}
+- **Updated**: {UPDATED_AT}
+- **Next Action**: {NEXT_ACTION}
+- **Resume Prompt**: Continue from {CURRENT_PHASE}. Next: {NEXT_ACTION}.
+- **Exit Criteria**: {EXIT_CRITERIA}
 
 ## Task Overview
 {FEATURE_SUMMARY}

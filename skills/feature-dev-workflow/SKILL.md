@@ -1,6 +1,21 @@
+---
+name: feature-dev-workflow
+description: End-to-end feature development workflow. Use when a user needs structured help from requirements and design through implementation, testing, review, and deployment.
+---
+
 # Feature Development Workflow Guide
 
 Guides developers through the complete feature implementation process, from requirement understanding to deployment monitoring, ensuring systematic delivery of high-quality features.
+
+## First Response Contract
+
+Your first response after loading this skill must initialize workflow state before any design or edits.
+
+- Do not propose implementation steps yet.
+- Do not edit files yet.
+- Do not start technical design in depth yet.
+- First resolve the helper path, run `project-scan.sh`, run `task-tracker.sh resume ...`, and if resuming an existing task, run `render-task-summary.sh`.
+- Only after those commands succeed may you design, plan, or modify code.
 
 ## Use Cases
 
@@ -57,6 +72,56 @@ Feature requirements: [detailed requirements]
 Tech stack: [Python/C/JavaScript, etc.]
 Complexity: [simple/medium/complex]
 ```
+
+## Required Startup Workflow
+
+Before making any code changes, you MUST complete these steps in order.
+
+1. Resolve the helper path.
+   - Prefer `$HOME/.claude/skills/.yoskills/scripts/` when it exists.
+   - Otherwise use `$HOME/.codex/skills/.yoskills/scripts/` when it exists.
+   - Only when working inside the `yoskills` repository itself, use `./scripts/`.
+2. Run `project-scan.sh --format json` with the resolved helper path.
+3. Run `task-tracker.sh resume feature-dev-workflow "<feature summary>"` with the resolved helper path.
+4. If the task already existed, run `render-task-summary.sh feature-dev-workflow --format markdown` with the resolved helper path.
+5. Only after task tracking is initialized may you design, inspect, or edit code.
+
+Never start editing files immediately after loading this skill.
+If you skipped any startup step, stop and run it first.
+
+## Required Runtime Behavior
+
+- Treat task tracking as mandatory workflow state, not optional guidance.
+- Use `task-tracker.sh current feature-dev-workflow` when you need a quick state check.
+- After each major milestone, run:
+  `task-tracker.sh note feature-dev-workflow "<progress note>" --phase "<current phase>" --next "<next action>"`
+- If work cannot continue, run one of:
+  - `task-tracker.sh pause feature-dev-workflow "<reason>"`
+  - `task-tracker.sh block feature-dev-workflow "<reason>"`
+  - `task-tracker.sh cancel feature-dev-workflow "<reason>"`
+- When the feature is complete and verified, run:
+  `task-tracker.sh complete feature-dev-workflow "<completion note>"`
+
+## Language Contract
+
+Unless there is a clear product, localization, or repository-specific requirement:
+
+- Write source-code comments in English.
+- Write log messages in English.
+- Keep internal identifiers and developer-facing code text in English.
+- Use Chinese in assistant replies when the user is communicating in Chinese.
+- Only introduce Chinese into code when the file is intentionally user-facing, localized, or the user explicitly asks for it.
+
+## Implementation Contract
+
+Any code change made under this skill should aim to satisfy standards and completeness requirements before review, not after review.
+
+- Meet code standards during implementation instead of leaving obvious cleanup for review.
+- New or expanded functionality should normally include corresponding tests.
+- If tests are not added, explain why the change can safely proceed without them.
+- Evaluate whether docs, config examples, changelog notes, migration notes, or rollout guidance also need updates.
+- Keep implementation aligned with the approved scope and avoid unrequested functional expansion.
+- Run the smallest relevant verification steps before concluding the task, and explicitly state what could not be verified.
 
 ## Feature Implementation Workflow
 
